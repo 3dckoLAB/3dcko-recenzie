@@ -1,0 +1,41 @@
+name: Recenzie z Heureky
+
+on:
+  schedule:
+    - cron: "15 4 * * *"   # každý deň o 5:15 / 6:15 slovenského času
+  workflow_dispatch:        # ručné spustenie cez Actions → Run workflow
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Stiahnuť recenzie a vytvoriť reviews.json
+        env:
+          HEUREKA_KEY: ${{ secrets.HEUREKA_KEY }}
+        run: |
+          mkdir -p public
+          python3 scripts/build_reviews.py public/reviews.json
+          cp widget/heureka-recenzie.js public/
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deployment
+        uses: actions/deploy-pages@v4
