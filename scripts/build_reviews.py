@@ -21,8 +21,12 @@ import xml.etree.ElementTree as ET
 EXPORT_URL = "https://www.heureka.sk/direct/dotaznik/export-review.php?key={key}"
 PROFILE_URL = "https://obchody.heureka.sk/3dcko-sk/recenze/"
 
-# Výber recenzií do banneru. Priemer, počet hodnotení a % odporúčaní sa vždy
-# počítajú zo VŠETKÝCH recenzií, tento výber ich neovplyvňuje.
+# Priemer a % odporúčaní sa počítajú rovnako ako na Heureke: z recenzií za
+# posledných STATS_DAYS dní. Počet hodnotení je celkový. Ak by za toto obdobie
+# nebola žiadna recenzia, použijú sa všetky.
+STATS_DAYS = 90
+
+# Výber recenzií do banneru. Výber neovplyvňuje priemer, počet ani % odporúčaní.
 
 # Koľko recenzií ide do JSON-u (banner ich ukazuje v pomaly sa posúvajúcom páse).
 MAX_REVIEWS = 16
@@ -68,17 +72,15 @@ def build(raw):
     if not items:
         sys.exit("Export neobsahuje žiadne recenzie, nič neprepisujem.")
 
-    ratings, recommends, best, fallback = [], [], [], []
+    all_stats, best, fallback = [], [], []
     for r in items:
         try:
             rating = float(r.findtext("total_rating")) if r.findtext("total_rating") else None
             date = int(r.findtext("unix_timestamp") or 0)
         except ValueError:
             continue  # poškodený záznam v exporte preskočíme
-        if rating is not None:
-            ratings.append(rating)
         recommended = r.findtext("recommends") == "1"
-        recommends.append(recommended)
+        all_stats.append((date, rating, recommended))
 
         # Zhrnutie alebo výhody – podľa toho, čo je dlhšie.
         text = max(clean(r.findtext("summary")), clean(r.findtext("pros")), key=len)
@@ -99,7 +101,12 @@ def build(raw):
     if len(reviews) < MIN_REVIEWS:
         reviews += fallback[:MIN_REVIEWS - len(reviews)]
         reviews.sort(key=newest, reverse=True)
+
+    since = time.time() - STATS_DAYS * 86400
+    window = [s for s in all_stats if s[0] >= since] or all_stats
+    ratings = [s[1] for s in window if s[1] is not None]
     average = sum(ratings) / len(ratings) if ratings else 0
+    recommend_pct = 100 * sum(1 for s in window if s[2]) / len(window)
 
     return {
         "updated": int(time.time()),
@@ -107,7 +114,8 @@ def build(raw):
         "stats": {
             "count": len(items),
             "average": round(average, 1),
-            "recommendPct": round(100 * sum(recommends) / len(recommends)),
+            "recommendPct": round(recommend_pct),
+            "statsDays": STATS_DAYS,
         },
         "reviews": reviews[:MAX_REVIEWS],
     }
