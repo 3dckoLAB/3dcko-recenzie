@@ -49,6 +49,13 @@
   var MARK_BG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 8' preserveAspectRatio='none'%3E%3Cpath d='M1 5.2C12 3.4 23 6.4 34 4.6S52 3.6 59 4.8' fill='none' stroke='%23f5b400' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E\")";
 
   var CSS = [
+    /* hrubé písmo len pre banner (vlastný názov, aby neovplyvnilo zvyšok webu) */
+    "@font-face{font-family:'3dcko Nunito Black';font-style:normal;font-weight:900;font-display:swap;",
+    "src:url(https://fonts.gstatic.com/s/nunitosans/v19/pe1mMImSLYBIv1o4X1M8ce2xCx3yop4tQpF_MeTm0lfGWVpNn64CL7U8upHZIbMV51Q42ptCp5F5bxqqtQ1yiU4Gfy5XvVUlIfM0qh1d65g.woff2) format('woff2');",
+    'unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}',
+    "@font-face{font-family:'3dcko Nunito Black';font-style:normal;font-weight:900;font-display:swap;",
+    "src:url(https://fonts.gstatic.com/s/nunitosans/v19/pe1mMImSLYBIv1o4X1M8ce2xCx3yop4tQpF_MeTm0lfGWVpNn64CL7U8upHZIbMV51Q42ptCp5F5bxqqtQ1yiU4Gfy5Xs1UlIfM0qh1d.woff2) format('woff2');",
+    'unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}',
     '.p4r{--ink:#1e1e24;--text:#45414e;--muted:#6f6a78;--line:#e9e3e8;--plum:#4a2c42;--plum-ink:#fff;',
     '--gold:#f5b400;--star-off:#e2dde0;--red:#ee5253;--card-w:262px;--gap:14px;',
     'container-type:inline-size;box-sizing:border-box;margin:44px 0 48px;font-family:"Nunito Sans",sans-serif;color:var(--text)}',
@@ -56,14 +63,14 @@
 
     /* hlavička */
     '.p4r-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 28px;margin-bottom:20px}',
-    '.p4r-title{margin:0;font-size:34px;line-height:1.1;font-weight:900;letter-spacing:-.015em;color:var(--ink);text-wrap:balance}',
+    '.p4r-title{margin:0;font-family:"3dcko Nunito Black","Nunito Sans",sans-serif;font-size:34px;line-height:1.1;font-weight:900;letter-spacing:-.015em;color:var(--ink);text-wrap:balance}',
     '.p4r-u{position:relative;display:inline-block;white-space:nowrap}',
     '.p4r-u-line{position:absolute;left:-2%;bottom:-.32em;width:104%;height:.42em;overflow:visible}',
     '.p4r-u-line path{fill:none;stroke:var(--red);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}',
     '.p4r-stats{display:flex;align-items:center;gap:0;margin:0;padding:0;list-style:none}',
     '.p4r-stat{display:flex;align-items:center;gap:10px;padding:0 20px;border-left:1px solid var(--line)}',
     '.p4r-stat:first-child{padding-left:0;border-left:0}.p4r-stat:last-child{padding-right:0}',
-    '.p4r-num{font-size:34px;line-height:1;font-weight:900;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}',
+    '.p4r-num{font-family:"3dcko Nunito Black","Nunito Sans",sans-serif;font-size:34px;line-height:1;font-weight:900;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}',
     '.p4r-num small{font-size:.55em;font-weight:900;margin-left:1px}',
     '.p4r-lbl{display:flex;flex-direction:column;gap:3px;font-size:13px;line-height:1.25;color:var(--muted)}',
 
@@ -307,13 +314,6 @@
   }
 
   function addAssets() {
-    if (!document.getElementById('p4r-font')) {
-      var f = document.createElement('link');
-      f.id = 'p4r-font';
-      f.rel = 'stylesheet';
-      f.href = 'https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@900&display=swap';
-      document.head.appendChild(f);
-    }
     if (!document.getElementById('p4r-style')) {
       var st = document.createElement('style');
       st.id = 'p4r-style';
