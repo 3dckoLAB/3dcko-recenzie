@@ -14,8 +14,8 @@
   var CONFIG = {
     // Kde sa banner ukáže. Zatiaľ len hlavná stránka.
     onlyHomepage: true,
-    // Banner sa vloží PRED tento prvok (blok „Z našej ponuky“).
-    insertBefore: '#id-content-center .c1198',
+    // Banner sa vloží ZA tento prvok (produkty „Z našej ponuky“), teda tesne nad pätičku.
+    insertAfter: '#id-content-center .c1198',
     // Ak prvok vyššie nenájde, pridá banner na koniec tohto prvku.
     fallbackParent: '#id-content-center',
     title: 'Hodnotenie obchodu',
@@ -37,7 +37,7 @@
   var CSS = [
     '.p3r{--p3r-ink:#1e1e24;--p3r-text:#35343d;--p3r-muted:#6f6a78;--p3r-bg:#f7f4f6;--p3r-card:#fff;--p3r-line:#ebe5e9;',
     '--p3r-star:#f5b400;--p3r-star-off:#e2dde0;--p3r-accent:#855f7b;--p3r-accent-hover:#6f4e67;--p3r-pad:22px;--p3r-gap:14px;',
-    '--p3r-card-w:260px;box-sizing:border-box;margin:4px 0 32px;padding:18px 0 14px;background:var(--p3r-bg);',
+    '--p3r-card-w:260px;box-sizing:border-box;margin:32px 0 40px;padding:18px 0 14px;background:var(--p3r-bg);',
     'border-radius:14px;font-family:inherit;color:var(--p3r-text);overflow:hidden}',
     '.p3r *,.p3r *::before,.p3r *::after{box-sizing:border-box}',
     '.p3r-head{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;padding:0 var(--p3r-pad)}',
@@ -68,7 +68,7 @@
     '.p3r-who svg{width:13px;height:13px;flex:none;fill:#2e9e5b}',
     '.p3r-note{margin:8px 0 0;padding:0 var(--p3r-pad);font-size:12px;color:var(--p3r-muted);text-align:right}',
     '.p3r a:focus-visible{outline:2px solid var(--p3r-accent);outline-offset:3px}',
-    '@media (max-width:600px){.p3r{--p3r-pad:14px;--p3r-gap:10px;--p3r-card-w:230px;margin:4px 0 24px;padding-top:16px;border-radius:12px}',
+    '@media (max-width:600px){.p3r{--p3r-pad:14px;--p3r-gap:10px;--p3r-card-w:230px;margin:24px 0 28px;padding-top:16px;border-radius:12px}',
     '.p3r-title{font-size:19px}.p3r-btn{padding:6px 14px;font-size:13px}.p3r-summary{font-size:14px;gap:2px 6px}',
     '.p3r-avg{font-size:15px}.p3r-summary .p3r-stars{--p3r-s:15px}.p3r-rec{font-size:13px}.p3r-note{text-align:left}}',
     '@media (max-width:400px){.p3r-rec{flex-basis:100%}.p3r-rec::before{content:none}}'
@@ -255,9 +255,9 @@
   }
 
   function mount(el) {
-    var before = document.querySelector(CONFIG.insertBefore);
-    if (before && before.parentNode) {
-      before.parentNode.insertBefore(el, before);
+    var after = document.querySelector(CONFIG.insertAfter);
+    if (after && after.parentNode) {
+      after.parentNode.insertBefore(el, after.nextSibling);
       return true;
     }
     var parent = document.querySelector(CONFIG.fallbackParent);
