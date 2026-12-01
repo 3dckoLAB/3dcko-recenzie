@@ -1,6 +1,6 @@
 /*
- * 3dčko – banner „Hodnotenie obchodu“ s recenziami z Heureky.
- * Kompaktný pás kariet, ktorý sa pomaly a plynulo posúva do strany.
+ * 3dčko – banner „Čo hovoria zákazníci“ s recenziami z Heureky.
+ * Veľká vybraná recenzia vľavo, čísla hore vpravo, pomaly sa posúvajúci pás kariet.
  * Dáta: reviews.json v rovnakom adresári ako tento súbor (generuje GitHub Action).
  * Vloženie: <script src=".../heureka-recenzie.js" defer></script> do vlastného kódu e-shopu.
  */
@@ -12,187 +12,244 @@
   var SCRIPT = document.currentScript;
 
   var CONFIG = {
-    // Kde sa banner ukáže. Zatiaľ len hlavná stránka.
     onlyHomepage: true,
     // Banner sa vloží ZA tento prvok (produkty „Z našej ponuky“), teda tesne nad pätičku.
     insertAfter: '#id-content-center .c1198',
-    // Ak prvok vyššie nenájde, pridá banner na koniec tohto prvku.
     fallbackParent: '#id-content-center',
-    title: 'Hodnotenie obchodu',
-    buttonText: 'Zobraziť viac',
+    titleStart: 'Čo hovoria',
+    titleAccent: 'zákazníci',
+    linkText: 'Všetky recenzie na Heureke',
     customerLabel: 'Overený zákazník',
     note: 'Výber recenzií od overených zákazníkov z Heureka.sk',
+    // Veľká recenzia vľavo: časť jej textu (ak sa nenájde, vyberie sa najdlhšia).
+    featuredMatch: 'Oslava vďaka dekorácií',
+    // Fráza vo veľkej recenzii, ktorá sa podčiarkne (ak sa nenájde, nič sa nepodčiarkne).
+    featuredHighlight: 'Oslava vďaka dekorácií bola super',
+    // Slová, ktoré sa v malých kartách zvýraznia tučným písmom (najviac 2 na kartu).
+    keywords: [
+      '(?:super |veľmi |velmi |extrémne |extremne )?(?:rýchl|rychl)\\S*(?: (?:dodanie|doručenie|dodali|vybavenie|spracovanie|reakcia|výroba|vyroba)\\S*)?',
+      '(?:výborn|perfektn|skvel|kvalitn)\\S* (?:komunikáci|balen|zabalen|prístup|pristup)\\S*',
+      '(?:krásn|pekn|krasn)\\S* (?:zápich|zapich|výrob|dekoráci|dekoraci)\\S*',
+      '(?:vrelo |všetkým |vsetkym )?odporúčam',
+      '(?:maximáln|maximaln|veľk|velk)\\S* spokojnos\\S*'
+    ],
     maxCards: 16,
-    // Rýchlosť posúvania v pixeloch za sekundu (0 = nehýbe sa).
-    speed: 28,
-    // Ako dlho po potiahnutí prstom/myšou pás stojí, kým sa znova rozbehne (ms).
+    speed: 26,
     resumeDelay: 2500,
-    // Ako dlho si prehliadač pamätá stiahnuté dáta (minúty).
     cacheMinutes: 30,
     dataUrl: SCRIPT && SCRIPT.src ? new URL('reviews.json', SCRIPT.src).href : null
   };
 
   var CACHE_KEY = 'p3dcko_reviews_v1';
+  var MONTHS = ['január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december'];
+
+  // Ručne kreslené čiary (podčiarknutie nadpisu a zvýraznenej frázy).
+  var SCRIBBLE = '<svg class="p4r-u-line" viewBox="0 0 220 16" preserveAspectRatio="none" aria-hidden="true">' +
+    '<path d="M4 10.5C38 5.5 77 3.8 118 5.6c30 1.3 58 3.6 97 1.4M30 13c42-3.4 96-4 150-1.6"/></svg>';
+  var MARK_BG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 8' preserveAspectRatio='none'%3E%3Cpath d='M1 5.2C12 3.4 23 6.4 34 4.6S52 3.6 59 4.8' fill='none' stroke='%23f5b400' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E\")";
 
   var CSS = [
-    '.p3r{--p3r-ink:#1e1e24;--p3r-text:#35343d;--p3r-muted:#6f6a78;--p3r-bg:#f7f4f6;--p3r-card:#fff;--p3r-line:#ebe5e9;',
-    '--p3r-star:#f5b400;--p3r-star-off:#e2dde0;--p3r-accent:#855f7b;--p3r-accent-hover:#6f4e67;--p3r-pad:22px;--p3r-gap:14px;',
-    '--p3r-card-w:260px;box-sizing:border-box;margin:32px 0 40px;padding:18px 0 14px;background:var(--p3r-bg);',
-    'border-radius:14px;font-family:inherit;color:var(--p3r-text);overflow:hidden}',
-    '.p3r *,.p3r *::before,.p3r *::after{box-sizing:border-box}',
-    '.p3r-head{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;padding:0 var(--p3r-pad)}',
-    '.p3r-title{margin:0;font-size:22px;line-height:1.25;font-weight:700;color:var(--p3r-ink)}',
-    '.p3r-summary{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;color:var(--p3r-text);text-decoration:none;font-size:15px}',
-    '.p3r-summary:hover .p3r-count{text-decoration:underline}',
-    '.p3r-avg{font-weight:700;color:var(--p3r-ink);font-size:16px}',
-    '.p3r-rec{color:var(--p3r-muted);font-size:14px}.p3r-rec::before{content:"· "}',
-    '.p3r-stars{position:relative;display:inline-block;line-height:0;white-space:nowrap;vertical-align:middle}',
-    '.p3r-stars svg{width:var(--p3r-s,17px);height:var(--p3r-s,17px);margin-right:1px;fill:var(--p3r-star-off)}',
-    '.p3r-stars-fg{position:absolute;inset:0 auto 0 0;overflow:hidden}',
-    '.p3r-stars-fg svg{fill:var(--p3r-star)}',
-    '.p3r-btn{flex:none;display:inline-block;padding:8px 18px;border-radius:999px;background:var(--p3r-accent);color:#fff!important;',
-    'font-weight:700;font-size:14px;line-height:1.3;text-decoration:none!important;transition:background .2s}',
-    '.p3r-btn:hover{background:var(--p3r-accent-hover)}',
-    '.p3r-marquee{margin-top:14px;overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;',
-    '-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);',
-    'mask-image:linear-gradient(90deg,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%)}',
-    '.p3r-marquee.is-dragging{cursor:grabbing}',
-    '.p3r-track{display:flex;gap:var(--p3r-gap);width:max-content;margin:0;padding:2px var(--p3r-pad);list-style:none;will-change:transform}',
-    '.p3r-card{flex:0 0 var(--p3r-card-w);display:flex;flex-direction:column;gap:6px;padding:12px 14px;margin:0;',
-    'background:var(--p3r-card);border:1px solid var(--p3r-line);border-radius:10px;text-align:left}',
-    '.p3r-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--p3r-muted)}',
-    '.p3r-meta .p3r-stars{--p3r-s:14px}',
-    '.p3r-text{margin:0;font-size:14px;line-height:1.45;color:var(--p3r-text);display:-webkit-box;-webkit-box-orient:vertical;',
-    '-webkit-line-clamp:3;overflow:hidden;min-height:calc(3 * 1.45em);overflow-wrap:anywhere}',
-    '.p3r-who{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--p3r-muted)}',
-    '.p3r-who svg{width:13px;height:13px;flex:none;fill:#2e9e5b}',
-    '.p3r-note{margin:8px 0 0;padding:0 var(--p3r-pad);font-size:12px;color:var(--p3r-muted);text-align:right}',
-    '.p3r a:focus-visible{outline:2px solid var(--p3r-accent);outline-offset:3px}',
-    '@media (max-width:600px){.p3r{--p3r-pad:14px;--p3r-gap:10px;--p3r-card-w:230px;margin:24px 0 28px;padding-top:16px;border-radius:12px}',
-    '.p3r-title{font-size:19px}.p3r-btn{padding:6px 14px;font-size:13px}.p3r-summary{font-size:14px;gap:2px 6px}',
-    '.p3r-avg{font-size:15px}.p3r-summary .p3r-stars{--p3r-s:15px}.p3r-rec{font-size:13px}.p3r-note{text-align:left}}',
-    '@media (max-width:400px){.p3r-rec{flex-basis:100%}.p3r-rec::before{content:none}}'
+    '.p4r{--ink:#1e1e24;--text:#45414e;--muted:#6f6a78;--line:#e9e3e8;--plum:#4a2c42;--plum-ink:#fff;',
+    '--gold:#f5b400;--star-off:#e2dde0;--red:#ee5253;--card-w:262px;--gap:14px;',
+    'container-type:inline-size;box-sizing:border-box;margin:44px 0 48px;font-family:"Nunito Sans",sans-serif;color:var(--text)}',
+    '.p4r *,.p4r *::before,.p4r *::after{box-sizing:border-box}',
+
+    /* hlavička */
+    '.p4r-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 28px;margin-bottom:20px}',
+    '.p4r-title{margin:0;font-size:34px;line-height:1.1;font-weight:900;letter-spacing:-.015em;color:var(--ink);text-wrap:balance}',
+    '.p4r-u{position:relative;display:inline-block;white-space:nowrap}',
+    '.p4r-u-line{position:absolute;left:-2%;bottom:-.32em;width:104%;height:.42em;overflow:visible}',
+    '.p4r-u-line path{fill:none;stroke:var(--red);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}',
+    '.p4r-stats{display:flex;align-items:center;gap:0;margin:0;padding:0;list-style:none}',
+    '.p4r-stat{display:flex;align-items:center;gap:10px;padding:0 20px;border-left:1px solid var(--line)}',
+    '.p4r-stat:first-child{padding-left:0;border-left:0}.p4r-stat:last-child{padding-right:0}',
+    '.p4r-num{font-size:34px;line-height:1;font-weight:900;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}',
+    '.p4r-num small{font-size:.55em;font-weight:900;margin-left:1px}',
+    '.p4r-lbl{display:flex;flex-direction:column;gap:3px;font-size:13px;line-height:1.25;color:var(--muted)}',
+
+    /* hviezdičky */
+    '.p4r-stars{position:relative;display:inline-block;line-height:0;white-space:nowrap}',
+    '.p4r-stars svg{width:var(--s,14px);height:var(--s,14px);margin-right:1px;fill:var(--star-off)}',
+    '.p4r-stars-fg{position:absolute;inset:0 auto 0 0;overflow:hidden}',
+    '.p4r-stars-fg svg{fill:var(--gold)}',
+
+    /* telo: veľká recenzia + pás */
+    '.p4r-body{display:grid;grid-template-columns:minmax(270px,35%) minmax(0,1fr);gap:var(--gap);align-items:stretch}',
+    '.p4r-feat{position:relative;display:flex;flex-direction:column;gap:14px;margin:0;padding:24px 24px 20px;border-radius:16px;',
+    'background:var(--plum);color:var(--plum-ink);overflow:hidden}',
+    '.p4r-feat .p4r-stars{--s:16px}.p4r-feat .p4r-stars svg{fill:rgba(255,255,255,.22)}.p4r-feat .p4r-stars-fg svg{fill:var(--gold)}',
+    '.p4r-feat blockquote{margin:0}',
+    '.p4r-feat p{margin:0;font-size:19px;line-height:1.5;font-weight:700;text-wrap:pretty;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden}',
+    '.p4r-feat mark{background:' + MARK_BG + ' repeat-x left bottom/60px 8px;color:inherit;padding-bottom:5px;-webkit-box-decoration-break:clone;box-decoration-break:clone}',
+    '.p4r-feat figcaption{margin-top:auto;font-size:13px;color:rgba(255,255,255,.74)}',
+    '.p4r-feat figcaption b{color:#fff;font-weight:700}.p4r-feat figcaption span{white-space:nowrap}',
+
+    '.p4r-marquee{display:flex;min-width:0;overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;',
+    '-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 24px,#000 calc(100% - 40px),transparent 100%);',
+    'mask-image:linear-gradient(90deg,transparent 0,#000 24px,#000 calc(100% - 40px),transparent 100%)}',
+    '.p4r-marquee.is-dragging{cursor:grabbing}',
+    '.p4r-track{display:flex;align-items:stretch;gap:var(--gap);width:max-content;margin:0;padding:0 0 0 2px;list-style:none;will-change:transform}',
+    '.p4r-card{flex:0 0 var(--card-w);display:flex;flex-direction:column;gap:10px;margin:0;padding:18px 18px 14px;',
+    'background:#fff;border:1px solid var(--line);border-radius:14px}',
+    '.p4r-card p{margin:0;font-size:14.5px;line-height:1.55;color:var(--text);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;overflow-wrap:anywhere}',
+    '.p4r-card strong{color:var(--ink);font-weight:700}',
+    '.p4r-cap{display:flex;flex-wrap:wrap;column-gap:5px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}',
+    '.p4r-cap span{white-space:nowrap}',
+    '.p4r-cap b{color:var(--ink);font-weight:700}',
+
+    /* päta */
+    '.p4r-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;margin-top:16px}',
+    '.p4r-note{margin:0;font-size:12.5px;color:var(--muted)}',
+    '.p4r-more{display:inline-flex;align-items:center;gap:10px;font-size:16px;font-weight:700;color:var(--ink)!important;text-decoration:none!important}',
+    '.p4r-more svg{width:30px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .35s cubic-bezier(.22,1,.36,1)}',
+    '.p4r-more:hover span{text-decoration:underline;text-underline-offset:4px}',
+    '.p4r-more:hover svg{transform:translateX(5px)}',
+    '.p4r a:focus-visible{outline:2px solid var(--plum);outline-offset:4px;border-radius:4px}',
+
+    /* úzky priestor (tablet, mobil) */
+    '@container (max-width:880px){.p4r-head{margin-bottom:18px}.p4r-title{font-size:30px}.p4r-num{font-size:28px}.p4r-stat{padding:0 14px}}',
+    '@container (max-width:640px){',
+    '.p4r-head{flex-direction:column;align-items:flex-start}',
+    '.p4r-title{font-size:27px}',
+    '.p4r-stats{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;width:100%}',
+    '.p4r-stat{flex-direction:column;align-items:flex-start;gap:5px;padding:0 14px}',
+    '.p4r-num{font-size:25px}.p4r-lbl{font-size:12px}',
+    '.p4r-body{grid-template-columns:minmax(0,1fr)}',
+    '.p4r-feat{padding:20px 20px 18px;gap:12px}.p4r-feat p{font-size:17px}',
+    '.p4r-marquee{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent 100%);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent 100%)}',
+    '.p4r-card{--card-w:236px}.p4r-card p{-webkit-line-clamp:4}',
+    '.p4r-foot{flex-direction:column-reverse;align-items:flex-start}}',
+    '@media (max-width:600px){.p4r{margin:32px 0 36px}}',
+    '@media (prefers-reduced-motion:reduce){.p4r-more svg{transition:none}}'
   ].join('');
 
   var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17.2 6.1 20.4l1.3-6.5L2.5 9.4l6.6-.8z"/></svg>';
-  var CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.6 1.9 3.2-.1 1 3 2.6 1.9-1 3.1 1 3-2.6 1.9-1 3.1-3.2-.1L12 22.5l-2.6-1.9-3.2.1-1-3.1-2.6-1.9 1-3-1-3.1 2.6-1.9 1-3 3.2.1zm-1.3 13.9l6.1-6.1-1.4-1.4-4.7 4.7-2.3-2.3-1.4 1.4z"/></svg>';
+  var ARROW = '<svg viewBox="0 0 30 12" aria-hidden="true"><path d="M1 6h27M23 1.5L28 6l-5 4.5"/></svg>';
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-
   function fmtNum(n) { return n.toFixed(1).replace('.', ','); }
-
-  function fmtDate(unix) {
-    var d = new Date(unix * 1000);
-    var p = function (x) { return String(x).padStart(2, '0'); };
-    return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear();
-  }
-
+  function fmtMonth(unix) { var d = new Date(unix * 1000); return MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
   function plural(n) {
     if (n === 1) return 'hodnotenie';
     if (n >= 2 && n <= 4) return 'hodnotenia';
     return 'hodnotení';
   }
-
   function stars(rating, label) {
     var five = STAR + STAR + STAR + STAR + STAR;
     var pct = Math.max(0, Math.min(100, (rating / 5) * 100));
-    return '<span class="p3r-stars" role="img" aria-label="' + esc(label) + '">' + five +
-      '<span class="p3r-stars-fg" style="width:' + pct + '%">' + five + '</span></span>';
+    return '<span class="p4r-stars" role="img" aria-label="' + esc(label) + '">' + five +
+      '<span class="p4r-stars-fg" style="width:' + pct + '%">' + five + '</span></span>';
+  }
+
+  var KEYWORDS = new RegExp('(' + CONFIG.keywords.join('|') + ')', 'gi');
+  function emphasize(text) {
+    var n = 0;
+    return esc(text).replace(KEYWORDS, function (m) { return ++n <= 2 ? '<strong>' + m + '</strong>' : m; });
+  }
+  function quote(text) {
+    var t = text.replace(/^["„“]+|["„“]+$/g, '');
+    var html = esc(t);
+    var h = CONFIG.featuredHighlight && esc(CONFIG.featuredHighlight);
+    if (h && html.indexOf(h) !== -1) html = html.replace(h, '<mark>' + h + '</mark>');
+    return '„' + html + '“';
   }
 
   // ---------- dáta ----------
   function readCache() {
     try {
-      var raw = sessionStorage.getItem(CACHE_KEY);
-      if (!raw) return null;
-      var c = JSON.parse(raw);
-      if (Date.now() - c.ts > CONFIG.cacheMinutes * 60000) return null;
+      var c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
+      if (!c || Date.now() - c.ts > CONFIG.cacheMinutes * 60000) return null;
       return c.data;
     } catch (e) { return null; }
   }
-
   function writeCache(data) {
     try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data: data })); } catch (e) {}
   }
-
   function loadData() {
     if (window.P3D_REVIEWS_DATA) return Promise.resolve(window.P3D_REVIEWS_DATA);
     var cached = readCache();
     if (cached) return Promise.resolve(cached);
     if (!CONFIG.dataUrl) return Promise.reject(new Error('Chýba adresa reviews.json'));
     return fetch(CONFIG.dataUrl, { credentials: 'omit' })
-      .then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (data) { writeCache(data); return data; });
   }
 
   // ---------- vykreslenie ----------
+  function pickFeatured(list) {
+    var byMatch = CONFIG.featuredMatch && list.filter(function (r) { return r.text.indexOf(CONFIG.featuredMatch) !== -1; })[0];
+    if (byMatch) return byMatch;
+    return list.filter(function (r) { return r.text.length <= 240; })
+      .sort(function (a, b) { return b.text.length - a.text.length; })[0] || list[0];
+  }
+
   function cardHtml(r, hidden) {
-    return '<li class="p3r-card"' + (hidden ? ' aria-hidden="true"' : '') + ' title="' + esc(r.text) + '">' +
-      '<div class="p3r-meta">' + stars(r.rating, 'Hodnotenie ' + fmtNum(r.rating) + ' z 5') +
-        '<time datetime="' + new Date(r.date * 1000).toISOString().slice(0, 10) + '">' + fmtDate(r.date) + '</time></div>' +
-      '<p class="p3r-text">' + esc(r.text) + '</p>' +
-      '<div class="p3r-who">' + CHECK + esc(CONFIG.customerLabel) + '</div>' +
+    return '<li class="p4r-card"' + (hidden ? ' aria-hidden="true"' : '') + '>' +
+      stars(r.rating, 'Hodnotenie ' + fmtNum(r.rating) + ' z 5') +
+      '<p>' + emphasize(r.text) + '</p>' +
+      '<div class="p4r-cap"><b>' + esc(CONFIG.customerLabel) + '</b><span>· ' + fmtMonth(r.date) + '</span></div>' +
       '</li>';
   }
 
   function render(data) {
     var s = data.stats || {};
-    var reviews = (data.reviews || []).slice(0, CONFIG.maxCards);
-    if (!reviews.length || !s.count) return null;
-
-    // Karty sú v páse dvakrát za sebou, aby sa dal posúvať dookola bez skoku.
-    var cards = reviews.map(function (r) { return cardHtml(r, false); }).join('') +
-      reviews.map(function (r) { return cardHtml(r, true); }).join('');
+    var all = (data.reviews || []).slice(0, CONFIG.maxCards);
+    if (!all.length || !s.count) return null;
+    var feat = pickFeatured(all);
+    var rest = all.filter(function (r) { return r !== feat; });
+    var cards = rest.map(function (r) { return cardHtml(r, false); }).join('') +
+      rest.map(function (r) { return cardHtml(r, true); }).join('');
+    var days = s.statsDays ? 'za ' + s.statsDays + ' dní' : 'na Heureke';
 
     var el = document.createElement('section');
-    el.className = 'p3r';
-    el.setAttribute('aria-labelledby', 'p3r-title');
+    el.className = 'p4r';
+    el.setAttribute('aria-labelledby', 'p4r-title');
     el.innerHTML =
-      '<div class="p3r-head">' +
-        '<h2 class="p3r-title" id="p3r-title">' + esc(CONFIG.title) + '</h2>' +
-        '<a class="p3r-btn" href="' + esc(data.profileUrl) + '" target="_blank" rel="noopener">' + esc(CONFIG.buttonText) + '</a>' +
-        '<a class="p3r-summary" href="' + esc(data.profileUrl) + '" target="_blank" rel="noopener">' +
-          '<span class="p3r-avg">' + fmtNum(s.average) + '</span>' +
-          stars(s.average, 'Priemerné hodnotenie ' + fmtNum(s.average) + ' z 5') +
-          '<span class="p3r-count">' + s.count + ' ' + plural(s.count) + '</span>' +
-          (s.recommendPct ? '<span class="p3r-rec">' + s.recommendPct + ' % odporúča</span>' : '') +
-        '</a>' +
+      '<div class="p4r-head">' +
+        '<h2 class="p4r-title" id="p4r-title">' + esc(CONFIG.titleStart) + ' <span class="p4r-u">' + esc(CONFIG.titleAccent) + SCRIBBLE + '</span></h2>' +
+        '<ul class="p4r-stats">' +
+          '<li class="p4r-stat"><span class="p4r-num">' + fmtNum(s.average) + '</span><span class="p4r-lbl">' +
+            stars(s.average, 'Priemerné hodnotenie ' + fmtNum(s.average) + ' z 5') + '<span>priemer ' + days + '</span></span></li>' +
+          '<li class="p4r-stat"><span class="p4r-num">' + s.count + '</span><span class="p4r-lbl">' + plural(s.count) + '<span>na Heureke</span></span></li>' +
+          (s.recommendPct != null ? '<li class="p4r-stat"><span class="p4r-num">' + s.recommendPct + '<small>%</small></span><span class="p4r-lbl">zákazníkov<span>odporúča</span></span></li>' : '') +
+        '</ul>' +
       '</div>' +
-      '<div class="p3r-marquee"><ul class="p3r-track" aria-label="Recenzie zákazníkov">' + cards + '</ul></div>' +
-      '<p class="p3r-note">' + esc(CONFIG.note) + '</p>';
+      '<div class="p4r-body">' +
+        '<figure class="p4r-feat">' +
+          stars(feat.rating, 'Hodnotenie ' + fmtNum(feat.rating) + ' z 5') +
+          '<blockquote><p>' + quote(feat.text) + '</p></blockquote>' +
+          '<figcaption><b>' + esc(CONFIG.customerLabel) + '</b> <span>· ' + fmtMonth(feat.date) + ' · Heureka</span></figcaption>' +
+        '</figure>' +
+        '<div class="p4r-marquee"><ul class="p4r-track" aria-label="Ďalšie recenzie zákazníkov">' + cards + '</ul></div>' +
+      '</div>' +
+      '<div class="p4r-foot">' +
+        '<p class="p4r-note">' + esc(CONFIG.note) + '</p>' +
+        '<a class="p4r-more" href="' + esc(data.profileUrl) + '" target="_blank" rel="noopener"><span>' + esc(CONFIG.linkText) + '</span>' + ARROW + '</a>' +
+      '</div>';
     return el;
   }
 
   // ---------- pomalé posúvanie ----------
   function animate(el) {
-    var box = el.querySelector('.p3r-marquee');
-    var track = el.querySelector('.p3r-track');
+    var box = el.querySelector('.p4r-marquee');
+    var track = el.querySelector('.p4r-track');
     var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     var speed = reduce ? 0 : CONFIG.speed;
-
     var offset = 0, setWidth = 0, last = 0;
-    var hover = false, dragging = false, visible = true, resumeAt = 0;
-    var startX = 0, startOffset = 0, moved = 0;
+    var hover = false, dragging = false, visible = true, resumeAt = 0, startX = 0, startOffset = 0;
 
     function measure() {
-      var cards = track.children, half = cards.length / 2;
-      setWidth = cards[half] ? cards[half].offsetLeft - cards[0].offsetLeft : 0;
+      var c = track.children, half = c.length / 2;
+      setWidth = c[half] ? c[half].offsetLeft - c[0].offsetLeft : 0;
     }
-
     function apply() {
-      if (setWidth > 0) {
-        offset = ((offset % setWidth) + setWidth) % setWidth;
-      }
+      if (setWidth > 0) offset = ((offset % setWidth) + setWidth) % setWidth;
       track.style.transform = 'translate3d(' + (-offset) + 'px,0,0)';
     }
-
     function frame(t) {
       var dt = last ? Math.min(t - last, 50) : 0;
       last = t;
@@ -203,21 +260,16 @@
       requestAnimationFrame(frame);
     }
 
-    // Myš nad pásom = zastaviť, aby sa dalo čítať.
     box.addEventListener('mouseenter', function () { hover = true; });
     box.addEventListener('mouseleave', function () { hover = false; });
-
-    // Potiahnutie prstom alebo myšou do strany.
     box.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      dragging = true; moved = 0;
-      startX = e.clientX; startOffset = offset;
+      dragging = true; startX = e.clientX; startOffset = offset;
       box.classList.add('is-dragging');
       try { box.setPointerCapture(e.pointerId); } catch (err) {}
     });
     box.addEventListener('pointermove', function (e) {
       if (!dragging) return;
-      moved = Math.max(moved, Math.abs(e.clientX - startX));
       offset = startOffset - (e.clientX - startX);
       apply();
     });
@@ -229,8 +281,6 @@
     }
     box.addEventListener('pointerup', endDrag);
     box.addEventListener('pointercancel', endDrag);
-
-    // Vodorovné posúvanie touchpadom.
     box.addEventListener('wheel', function (e) {
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
       e.preventDefault();
@@ -238,17 +288,11 @@
       apply();
       resumeAt = performance.now() + CONFIG.resumeDelay;
     }, { passive: false });
-
-    // Mimo obrazovky sa nehýbe (šetrí výkon).
     if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (entries) {
-        visible = entries[0].isIntersecting;
-      }).observe(box);
+      new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(box);
     }
-
     window.addEventListener('resize', function () { measure(); apply(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { measure(); apply(); });
-
     measure();
     apply();
     requestAnimationFrame(frame);
@@ -256,28 +300,35 @@
 
   function mount(el) {
     var after = document.querySelector(CONFIG.insertAfter);
-    if (after && after.parentNode) {
-      after.parentNode.insertBefore(el, after.nextSibling);
-      return true;
-    }
+    if (after && after.parentNode) { after.parentNode.insertBefore(el, after.nextSibling); return true; }
     var parent = document.querySelector(CONFIG.fallbackParent);
     if (parent) { parent.appendChild(el); return true; }
     return false;
   }
 
+  function addAssets() {
+    if (!document.getElementById('p4r-font')) {
+      var f = document.createElement('link');
+      f.id = 'p4r-font';
+      f.rel = 'stylesheet';
+      f.href = 'https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@900&display=swap';
+      document.head.appendChild(f);
+    }
+    if (!document.getElementById('p4r-style')) {
+      var st = document.createElement('style');
+      st.id = 'p4r-style';
+      st.textContent = CSS;
+      document.head.appendChild(st);
+    }
+  }
+
   function init() {
     if (CONFIG.onlyHomepage && !document.querySelector('.layout-type-homepage')) return;
-    if (document.querySelector('.p3r')) return;
-
+    if (document.querySelector('.p4r')) return;
     loadData().then(function (data) {
       var el = render(data);
       if (!el) return;
-      if (!document.getElementById('p3r-style')) {
-        var st = document.createElement('style');
-        st.id = 'p3r-style';
-        st.textContent = CSS;
-        document.head.appendChild(st);
-      }
+      addAssets();
       if (mount(el)) animate(el);
     }).catch(function (err) {
       if (window.console) console.warn('[3dčko recenzie] Nepodarilo sa načítať recenzie:', err && err.message);
